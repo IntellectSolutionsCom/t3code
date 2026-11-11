@@ -77,7 +77,8 @@ Link two T3 Code machines (beta) so agents on one can launch, message, delegate 
 2. On the source machine, open **Settings → Environments → Linked environments → Link** (or drag from one machine's `+` to another on the Environments map, or run `t3 environment link <address> --pairing-code <code> --access <mode>`). Use **Link several…** or `--from <file>` for batch linking.
 3. Links are one-way (tick **Also link … back** for two-way) and do not chain. Links expire after 30 days of inactivity and can be revoked in **Settings → Sharing & access** or **Forget**.
 
-- **Access boundary**: Agents never get more permissions on the target than the link's access level or their own thread mode. Below Full access, linked agents can only modify threads they started and skip project setup scripts.
+- **Access boundary**: The link's access level and the agent's own thread mode limit what it can do on the target. Below Full access, linked agents can only modify threads they started and skip project setup scripts.
+- **Allow messages**: On the target, open the link under **Settings → Sharing & access** to let its agents send messages to any thread. A message waits for a running turn or starts an idle thread with that thread's own permissions. Revoking or renewing the link turns this permission off.
 - **Delegation**: Agents can target a linked machine with `delegate_task`, or ask you to link an unlinked machine via an in-thread approval card.
 
 ### Read a linked machine's threads
