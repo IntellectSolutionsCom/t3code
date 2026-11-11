@@ -95,3 +95,5 @@ The last matching rule in `keybindings.json` wins, even across different command
 ## Desktop quit shortcut
 
 `Cmd+Q` (macOS) or `Ctrl+Q` (Windows/Linux) defaults to **Hold** mode: hold for 1.2 seconds or press twice within 500 ms. Change this in **Settings → General → Confirmations → Quit shortcut** to **Direct** or **Double press**. Quitting from the application menu always exits immediately.
+
+On Windows and Linux, the window's close button asks whether to quit or keep T3 Code running in the background. Choose **Keep running** to close the window, then open T3 Code again to bring it back. While the window is closed, thread notifications stop. A backend restart opens the window again. To quit while the window is closed, reopen T3 Code and use `Ctrl+Q` or **Quit**. Change the answer in **Settings → General → Confirmations → Close button**.
