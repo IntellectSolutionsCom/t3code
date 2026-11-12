@@ -10,6 +10,7 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
 import { codexAuthDeliveryUrl, readCodexAuthHandoff } from "@t3tools/shared/codexAuthHandoff";
+import { EDITION_DESKTOP_SECRETS_DIR_NAME } from "@t3tools/shared/edition";
 import { receiveCodexAuthCallback, CodexAuthCallbackError } from "./CodexAuthCallback.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import { providerAuthReturnUrl } from "@t3tools/shared/providerAuthReturnUrl";
@@ -138,16 +139,14 @@ export const make = Effect.gen(function* () {
     if (handleOpenUrl(url)) event.preventDefault();
   });
 
+  const clerkStateDir = path.join(environment.stateDir, EDITION_DESKTOP_SECRETS_DIR_NAME);
   yield* Effect.acquireRelease(
     Effect.try({
       try: () =>
-        createDesktopClerkBridge(
-          path.resolve(environment.stateDir, "clerk"),
-          environment.isDevelopment,
-        ),
+        createDesktopClerkBridge(path.resolve(clerkStateDir, "clerk"), environment.isDevelopment),
       catch: (cause) =>
         new DesktopClerkBridgeInitializationError({
-          stateDir: environment.stateDir,
+          stateDir: clerkStateDir,
           isDevelopment: environment.isDevelopment,
           cause,
         }),
@@ -157,7 +156,7 @@ export const make = Effect.gen(function* () {
         try: () => bridge.cleanup(),
         catch: (cause) =>
           new DesktopClerkBridgeCleanupError({
-            stateDir: environment.stateDir,
+            stateDir: clerkStateDir,
             isDevelopment: environment.isDevelopment,
             cause,
           }),

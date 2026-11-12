@@ -78,8 +78,10 @@ Link two T3 Code machines (beta) so agents on one can launch, message, delegate 
 3. Links are one-way (tick **Also link … back** for two-way) and do not chain. Links expire after 30 days of inactivity and can be revoked in **Settings → Sharing & access** or **Forget**.
 
 - **Access boundary**: The link's access level and the agent's own thread mode limit what it can do on the target. Below Full access, linked agents can only modify threads they started and skip project setup scripts.
-- **Allow messages**: On the target, open the link under **Settings → Sharing & access** to let its agents send messages to any thread. A message waits for a running turn or starts an idle thread with that thread's own permissions. Revoking or renewing the link turns this permission off.
+- **Allow messages**: On the target, use **Settings → Crew → Messages from linked machines** to let its agents send messages to any thread. A message waits for a running turn or starts an idle thread with that thread's own permissions. Revoking or renewing the link turns this permission off.
 - **Delegation**: Agents can target a linked machine with `delegate_task`, or ask you to link an unlinked machine via an in-thread approval card.
+
+**Settings → Crew** gathers this edition's settings for **Messages from linked machines** and the Windows and Linux **Close button**.
 
 ### Read a linked machine's threads
 

@@ -47,6 +47,7 @@ import * as DesktopClerk from "./DesktopClerk.ts";
 import * as DesktopWebLinks from "./DesktopWebLinks.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopPreReadyFileSystem from "./DesktopPreReadyFileSystem.ts";
+import { EDITION_DESKTOP_SECRETS_DIR_NAME, EDITION_PACKAGE_NAME } from "@t3tools/shared/edition";
 
 const ignoreWebLinks = DesktopWebLinks.DesktopWebLinks.of({
   receive: () => Effect.void,
@@ -129,25 +130,25 @@ describe("DesktopClerk", () => {
       name: "packaged macOS",
       isDevelopment: false,
       platform: "darwin" as const,
-      userData: "/tmp/app-data/t3code-v2",
+      userData: `/tmp/app-data/${EDITION_PACKAGE_NAME}`,
     },
     {
       name: "packaged Linux",
       isDevelopment: false,
       platform: "linux" as const,
-      userData: "/tmp/app-data/t3code-v2",
+      userData: `/tmp/app-data/${EDITION_PACKAGE_NAME}`,
     },
     {
       name: "packaged Windows",
       isDevelopment: false,
       platform: "win32" as const,
-      userData: "/tmp/app-data/t3code-v2",
+      userData: `/tmp/app-data/${EDITION_PACKAGE_NAME}`,
     },
     {
       name: "development",
       isDevelopment: true,
       platform: "win32" as const,
-      userData: "/tmp/app-data/t3code-dev",
+      userData: `/tmp/app-data/${EDITION_PACKAGE_NAME}-dev`,
     },
   ])(
     "creates the bridge before startup can yield to the event loop ($name)",
@@ -175,7 +176,15 @@ describe("DesktopClerk", () => {
         "createClerkBridge",
       ]);
       assert.deepEqual(storageMock.mock.calls, [
-        [{ path: NodePath.join(NodePath.resolve(clerkStateDir), "clerk") }],
+        [
+          {
+            path: NodePath.join(
+              NodePath.resolve(clerkStateDir),
+              EDITION_DESKTOP_SECRETS_DIR_NAME,
+              "clerk",
+            ),
+          },
+        ],
       ]);
       assert.strictEqual(createClerkBridgeMock.mock.calls[0]?.[0]?.storage, storageAdapter);
     },
@@ -187,7 +196,7 @@ describe("DesktopClerk", () => {
 
     return Effect.sync(() => {
       assert.deepEqual(storageMock.mock.calls, [
-        [{ path: NodePath.resolve("relative-state", "clerk") }],
+        [{ path: NodePath.resolve("relative-state", EDITION_DESKTOP_SECRETS_DIR_NAME, "clerk") }],
       ]);
     }).pipe(
       Effect.provide(
@@ -314,7 +323,7 @@ describe("DesktopClerk", () => {
 
         assert.isTrue(Exit.hasInterrupts(exit));
         assert.deepEqual(events, [
-          "setPath:userData:/tmp/app-data/t3code-v2",
+          `setPath:userData:/tmp/app-data/${EDITION_PACKAGE_NAME}`,
           "requestSingleInstanceLock",
           "quit",
         ]);
