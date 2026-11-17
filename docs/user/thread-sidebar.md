@@ -65,6 +65,16 @@ Customize presets in **Settings → Threads → Snooze options** (durations like
 
 The server automatically links open PRs matching an unsettled thread's branch. On web/desktop, right-click any PR link in a thread and choose **Link to thread** or **Unlink from thread** to override it. Linked PRs participate in auto-settlement.
 
+## Badge a thread
+
+A badge puts one emoji and a short label beside a thread's title, so you can tell
+related threads apart at a glance. Choose **Thread settings…** from a thread's menu,
+the title menu or the command palette, then pick a symbol from the grid or type or
+paste an emoji. Give it a label. Rows show the symbol; the header shows both, and
+the label is read out with the row's name.
+**Clear badge** removes it. Agents can read, set and clear badges too. Badges need a server
+that keeps them, and this app offers them only for those servers. Web and desktop only.
+
 ## Find and reference work
 
 - **Command palette** (`Cmd/Ctrl+K`): Searches threads across connected environments by title, branch, PR, project, and message contents (use `"exact phrase"` for exact matches). On mobile, use the thread list search (or `Cmd+K` on iPad with a keyboard).

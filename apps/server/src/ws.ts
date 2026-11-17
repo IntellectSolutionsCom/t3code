@@ -12,6 +12,7 @@ import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
 import * as LinkMessageGrants from "./t3f/LinkMessageGrants.ts";
+import * as ThreadBadges from "./t3f/ThreadBadges.ts";
 
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -1596,6 +1597,7 @@ export const layerWsRpc = (
       const secretResolver = yield* SecretResolver.SecretResolver;
       const peerLinks = yield* PeerLinks.PeerLinks;
       const linkMessageGrants = yield* LinkMessageGrants.LinkMessageGrants;
+      const threadBadges = yield* ThreadBadges.ThreadBadges;
       const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
       const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
       const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
@@ -2857,6 +2859,9 @@ export const layerWsRpc = (
         [T3F_WS_METHODS.linkMessageGrantsList]: () => linkMessageGrants.list,
         [T3F_WS_METHODS.linkMessageGrantsSet]: (input) =>
           linkMessageGrants.set(input, currentSessionId),
+        [T3F_WS_METHODS.threadBadgesSubscribe]: () => threadBadges.subscribe,
+        [T3F_WS_METHODS.threadBadgesSet]: ({ threadId, badge }) =>
+          threadBadges.set(threadId, badge).pipe(Effect.map((badge) => ({ badge }))),
         [WS_METHODS.peerLinksAnswerRequest]: (input) =>
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
             Effect.andThen(peerLinkRequests.answer(input)),
@@ -3831,6 +3836,7 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const linkMessageGrants = yield* LinkMessageGrants.LinkMessageGrants;
+    const threadBadges = yield* ThreadBadges.ThreadBadges;
     const sql = yield* SqlClient.SqlClient;
     return HttpRouter.add(
       "GET",
@@ -3940,6 +3946,7 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(LinkMessageGrants.LinkMessageGrants, linkMessageGrants)),
+              Layer.provide(Layer.succeed(ThreadBadges.ThreadBadges, threadBadges)),
               Layer.provide(
                 SourceControlDiscovery.layer.pipe(
                   Layer.provide(

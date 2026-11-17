@@ -25,6 +25,7 @@ import {
   type ProviderInstanceEntry,
 } from "../providerInstances";
 import { useDelegatedUnderParent, useVisibleThreadShells } from "../state/entities";
+import { ThreadBadgeMark } from "../t3f/ThreadBadgeMark";
 import {
   useEnvironmentProviders,
   useEnvironments,
@@ -143,6 +144,7 @@ function useThreadActionItems(input: {
       renderLeadingContent: (thread) => <ThreadRowLeadingStatus thread={thread} />,
       renderTrailingContent: (thread) => (
         <>
+          <ThreadBadgeMark threadRef={scopeThreadRef(thread.environmentId, thread.id)} />
           <PaletteThreadPullRequestNumber thread={thread} />
           <ThreadRowTrailingStatus thread={thread} />
         </>
