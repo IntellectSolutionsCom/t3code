@@ -1,6 +1,7 @@
 import {
   ORCHESTRATION_V2_WS_METHODS,
   T3F_WS_METHODS,
+  T3F_NATIVE_SESSION_WS_METHODS,
   WS_METHODS,
   type WsRpcGroup,
 } from "@t3tools/contracts";
@@ -22,6 +23,12 @@ const RPC_AGGREGATES = {
   [ORCHESTRATION_V2_WS_METHODS.getNativeChildWork]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: "orchestration",
+  [T3F_NATIVE_SESSION_WS_METHODS.identify]: "orchestration",
+  [T3F_NATIVE_SESSION_WS_METHODS.list]: "orchestration",
+  [T3F_NATIVE_SESSION_WS_METHODS.adopt]: "orchestration",
+  [T3F_NATIVE_SESSION_WS_METHODS.handOut]: "orchestration",
+  [T3F_NATIVE_SESSION_WS_METHODS.takeBack]: "orchestration",
+  [T3F_NATIVE_SESSION_WS_METHODS.subscribeOut]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.getTurnItem]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.getTurnDiff]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.getFullThreadDiff]: "orchestration",

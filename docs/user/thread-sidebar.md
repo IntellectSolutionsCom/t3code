@@ -21,6 +21,10 @@ Threads don't require a project. Pick **No project** (or press `mod+alt+n` on we
 - **Background start** (web/desktop): Press `Cmd+Enter` (macOS) or `Ctrl+Enter` (Windows/Linux) in a new thread to submit it and immediately open another draft with the same workspace mode and base branch.
 - **Same prompt, multiple models** (web/desktop, Git projects): `Shift`-click models in a new thread's model picker to select several. Sending starts a separate thread and worktree for each model.
 
+### Load a session you started elsewhere
+
+On web and desktop, choose **Load a session into a thread…** in the command palette or right-click a project folder in the Boring sidebar. The list shows Claude, Codex, and Pi sessions from the project's folder in the last 30 days, plus sessions from ACP agents that can list them. **Load** copies the history into a new thread that continues the session. **Open thread** opens the existing thread for an already loaded session. If that thread was deleted, you can still continue the session in the provider's own client. After `/clear`, the earlier session stays with the thread that holds its history.
+
 ## Sidebar layout and organization
 
 - **Resize or hide** (web/desktop): Drag the sidebar's right edge past its minimum width to hide it; hover the left window edge and click or drag the handle to bring it back.
@@ -94,7 +98,18 @@ Pins stay in this browser, on this device, and for this T3 Code address.
 - **Usage limits**: When a provider hits a rate/usage limit (**Limited**), press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset**—or enable defaults in **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**).
 - **Subagents**: Follow delegated work from the conversation card or **Agents**. Stopping a parent thread also stops its delegated subagents. Subagents started internally by the provider are read-only; message the parent thread instead.
 - **Running dev servers** (web/desktop): The thread details card lists local servers started by the thread's terminals or Claude agent with their ports. Click one to open it in the browser panel, or **Stop** to end it (macOS/Linux only).
+- **Native session**: Once the agent starts, select the row to copy the full session ID. Choose **Use as title** to match the session name. For Claude, Codex, and Pi, **Move to terminal** shows the command to run on the machine hosting the thread. You can copy the ID from the command palette, or copy the command there while the thread is in the terminal.
 - **Customize thread details**: Right-click the thread details card or open **Settings → Appearance → Thread details** to show/hide rows.
+
+### Move a session to the terminal and back
+
+**Move to terminal** pauses the thread here and copies the command. Wait for running turns and background tasks to finish, and send or remove queued messages before moving. The composer shows when the thread moved. Messages sent from another client or agent during the move fail and stay in the thread's history. The agent sees them after you move back, so sending one again delivers it twice.
+
+Close the terminal session first. Then choose **Move back**, or choose **Move back and send** to return and send a message. T3 Code asks for confirmation when the provider allows two clients to write to the same session. The agent retains the terminal turns while the provider keeps the session. The mobile thread settings sheet and web command palette also offer the move actions.
+
+For Codex and Claude, T3 Code can notice turns made in the terminal since the thread's last message and show a notice when you send again. Close the terminal session before sending here. A session left open in the terminal can keep working from an older point in the conversation.
+
+After moving back or after T3 Code notices terminal turns, some providers can restore or fork the conversation only from a later turn. Fork from a later turn or start a new thread. A fork or provider switch that starts a fresh session carries only the turns shown in T3 Code.
 
 ## Open a thread beside the one you are in
 
