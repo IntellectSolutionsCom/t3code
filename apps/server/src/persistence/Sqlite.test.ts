@@ -24,6 +24,8 @@ import { migrationManifest, runMigrations } from "./Migrations.ts";
 import * as SqlitePersistence from "./Sqlite.ts";
 
 const workerData = vi.hoisted((): Array<unknown> => []);
+// The CLI's ownership lock, the copy before migrating and the fork migrations, in the order they ran.
+const ownerEvents = vi.hoisted((): Array<string> => []);
 
 vi.mock("node:worker_threads", async (importOriginal) => {
   const actual = await importOriginal<typeof NodeWorkerThreads>();
@@ -31,9 +33,39 @@ vi.mock("node:worker_threads", async (importOriginal) => {
     constructor(...args: ConstructorParameters<typeof actual.Worker>) {
       super(...args);
       workerData.push(args[1]?.workerData);
+      if (typeof args[1]?.workerData?.publishedDir === "string") ownerEvents.push("copy");
     }
   }
   return { ...actual, Worker: RecordedWorker };
+});
+
+vi.mock("../serverOwnership.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../serverOwnership.ts")>();
+  const Effect = await import("effect/Effect");
+  return {
+    ...actual,
+    holdServerOwnershipLock: (statePath: string) =>
+      actual.holdServerOwnershipLock(statePath).pipe(
+        Effect.tap(() => Effect.sync(() => ownerEvents.push("lock"))),
+        Effect.andThen(Effect.addFinalizer(() => Effect.sync(() => ownerEvents.push("unlock")))),
+      ),
+  };
+});
+
+vi.mock("../t3f/migrations.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../t3f/migrations.ts")>();
+  const Effect = await import("effect/Effect");
+  return {
+    ...actual,
+    runForkMigrations: (...args: Parameters<typeof actual.runForkMigrations>) =>
+      actual
+        .runForkMigrations(...args)
+        .pipe(
+          Effect.tap((executed) =>
+            Effect.sync(() => executed.length > 0 && ownerEvents.push("fork migrations")),
+          ),
+        ),
+  };
 });
 
 // Linux names an open, already-deleted file "<path> (deleted)" in /proc/self/fd.
@@ -251,6 +283,18 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig",
           assert.instanceOf(opened.failure, SqlitePersistence.ServerOwnsDatabaseError);
         }
       }).pipe(Effect.scoped, Effect.provide(layerT3Home)),
+  );
+
+  it.effect("holds the lock across the copy and both migrations", () =>
+    Effect.gen(function* () {
+      yield* migrateTo(undefined, true);
+      ownerEvents.length = 0;
+
+      yield* Effect.void.pipe(Effect.provide(SqlitePersistence.layerCliConfig));
+
+      assert.deepEqual(ownerEvents, ["lock", "copy", "fork migrations", "unlock"]);
+      assert.equal(yield* latestForkMigrationId, 5);
+    }).pipe(Effect.scoped, Effect.provide(layerT3Home)),
   );
 
   it.effect("opens a current T3 home while a running server owns it", () =>

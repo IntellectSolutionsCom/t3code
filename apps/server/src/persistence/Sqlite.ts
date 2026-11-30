@@ -69,6 +69,7 @@ const runMigrationsAsOwner = Effect.fn("SqlitePersistence.runMigrationsAsOwner")
   );
   yield* preMigrationSnapshot(dbPath);
   yield* runMigrations();
+  yield* runForkMigrations();
 }, Effect.scoped);
 
 const makeLayerSetup = <E, R, E2 = never, R2 = never>(
