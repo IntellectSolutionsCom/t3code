@@ -1,6 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
+import * as Logger from "effect/Logger";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { migrationManifest } from "../persistence/Migrations.ts";
@@ -87,6 +88,30 @@ it.effect("refuse a history that records one of their ids under another name or 
       [3, "Third", noop],
     ]).pipe(Effect.flip);
     assert.include(gap.message, "2_ThreadBadges (recorded: nothing)");
+
+    // A newer build's id above this build's head starts, as upstream does for its own ledger, with a warning.
+    yield* sql`DELETE FROM t3f_migrations WHERE migration_id > 1`;
+    yield* sql`INSERT INTO t3f_migrations (migration_id, name) VALUES (9, 'FromNewer')`;
+    const warnings: Array<string> = [];
+    assert.deepEqual(
+      yield* runForkMigrations([[1, "LinkMessageGrants", noop]]).pipe(
+        Effect.provide(
+          Logger.layer(
+            [
+              Logger.make((entry) => {
+                if (entry.logLevel === "Warn") warnings.push(Logger.formatLogFmt.log(entry));
+              }),
+            ],
+            {
+              mergeWithExisting: false,
+            },
+          ),
+        ),
+      ),
+      [],
+    );
+    assert.lengthOf(warnings, 1);
+    assert.include(warnings[0], "9_FromNewer");
   }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
 );
 

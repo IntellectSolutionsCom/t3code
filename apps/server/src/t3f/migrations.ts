@@ -23,11 +23,34 @@ const forkMigrationEntries = [
 
 export const forkMigrationManifest = forkMigrationEntries.map(([id, name]) => [id, name] as const);
 
-const FORK_MIGRATIONS_TABLE = "t3f_migrations";
+export const FORK_MIGRATIONS_TABLE = "t3f_migrations";
 
 const run = Migrator.make({});
 
-/** The migrator skips every id up to the highest recorded, so a skipped or renamed id must stop startup. */
+/** The migrator skips every id up to the highest recorded, so a skipped or renamed id must stop startup.
+ * Ids above the manifest's head come from a newer build. */
+export function forkMigrationHistoryProblems(
+  manifest: ReadonlyArray<readonly [number, string]>,
+  recorded: ReadonlyArray<{ readonly id: number; readonly name: string }>,
+) {
+  const head = Math.max(0, ...manifest.map(([id]) => id));
+  const latestRecordedId = Math.max(0, ...recorded.map(({ id }) => id));
+  const recordedNames = new Map(recorded.map(({ id, name }) => [id, name]));
+  const renamed = recorded.flatMap(({ id, name }) => {
+    const expected = manifest.find(([manifestId]) => manifestId === id)?.[1];
+    return expected === undefined || expected === name
+      ? []
+      : [`${id}_${expected} (recorded: ${name})`];
+  });
+  const skipped = manifest.flatMap(([id, name]) =>
+    id <= latestRecordedId && !recordedNames.has(id) ? [`${id}_${name} (recorded: nothing)`] : [],
+  );
+  return {
+    mismatched: [...renamed, ...skipped],
+    newer: recorded.filter(({ id }) => id > head).map(({ id, name }) => `${id}_${name}`),
+  };
+}
+
 const assertForkMigrationsCanRun = Effect.fn("assertForkMigrationsCanRun")(function* (
   manifest: ReadonlyArray<readonly [number, string]>,
 ) {
@@ -40,23 +63,21 @@ const assertForkMigrationsCanRun = Effect.fn("assertForkMigrationsCanRun")(funct
     readonly migration_id: number;
     readonly name: string;
   }>`SELECT migration_id, name FROM ${sql(FORK_MIGRATIONS_TABLE)}`;
-  const latestRecordedId = Math.max(0, ...recorded.map((row) => row.migration_id));
-  const recordedNames = new Map(recorded.map((row) => [row.migration_id, row.name]));
-  const renamed = recorded.flatMap((row) => {
-    const expected = manifest.find(([id]) => id === row.migration_id)?.[1];
-    return expected === undefined || expected === row.name
-      ? []
-      : [`${row.migration_id}_${expected} (recorded: ${row.name})`];
-  });
-  const skipped = manifest.flatMap(([id, name]) =>
-    id <= latestRecordedId && !recordedNames.has(id) ? [`${id}_${name} (recorded: nothing)`] : [],
+  const { mismatched, newer } = forkMigrationHistoryProblems(
+    manifest,
+    recorded.map((row) => ({ id: row.migration_id, name: row.name })),
   );
-  const problems = [...renamed, ...skipped];
-  if (problems.length === 0) return;
-  return yield* new Migrator.MigrationError({
-    kind: "BadState",
-    message: `This database's fork migration history does not match this build: ${problems.join(", ")}. Start the build that wrote it.`,
-  });
+  if (mismatched.length > 0) {
+    return yield* new Migrator.MigrationError({
+      kind: "BadState",
+      message: `This database's fork migration history does not match this build: ${mismatched.join(", ")}. Start the build that wrote it.`,
+    });
+  }
+  if (newer.length > 0) {
+    yield* Effect.logWarning(
+      "Database fork migration history has ids unknown to this build; a newer build wrote them.",
+    ).pipe(Effect.annotateLogs({ newer }));
+  }
 });
 
 export const runForkMigrations = Effect.fn("runForkMigrations")(function* (

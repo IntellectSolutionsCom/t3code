@@ -7,6 +7,7 @@ import { BUILD_MIGRATION_HEAD, recordedMigrations } from "../persistence/databas
 import { skippedV2Migrations } from "../persistence/Migrations.ts";
 import { reconciledV2PreviewHistory } from "../persistence/reconcileV2PreviewMigration.ts";
 import type * as ProcessRunner from "../processRunner.ts";
+import { forkMigrationPreflightBlock } from "../t3f/forkMigrationHistory.ts";
 import {
   pinnedRuntimeCommand,
   PinnedRuntimeInstallError,
@@ -88,6 +89,9 @@ export function runServicePreflight(input: {
       reason: `This database has incompatible migration history: ${incompatible.join(", ")}. Start the build that wrote it, or report this migration history so an upgrade path can be added.`,
     };
   }
+
+  const forkBlock = forkMigrationPreflightBlock(input.databasePath, version);
+  if (forkBlock !== undefined) return { status: "blocked", version, reason: forkBlock };
 
   return { status: "ready", version, launcherProtocol };
 }

@@ -11,6 +11,7 @@ import {
   databaseMigrationHead,
 } from "../persistence/databaseMigrationHead.ts";
 import { migrationManifest } from "../persistence/Migrations.ts";
+import { forkMigrationManifest } from "../t3f/migrations.ts";
 
 import { runServicePreflight } from "./servicePreflight.ts";
 import { SERVICE_LAUNCHER_PROTOCOL } from "./serviceProtocol.ts";
@@ -121,6 +122,53 @@ it.layer(NodeServices.layer)("service preflight database", (it) => {
       expect(databaseMigrationHead(path.join(path.dirname(databasePath), "missing.sqlite"))).toBe(
         BUILD_MIGRATION_HEAD,
       );
+    }),
+  );
+
+  it.effect.each([
+    { fork: "equal to this build", rows: forkMigrationManifest, blocked: undefined },
+    { fork: "missing", rows: undefined, blocked: undefined },
+    { fork: "newer", rows: [...forkMigrationManifest, [6, "FromNewer"]], blocked: "6_FromNewer" },
+    {
+      fork: "renamed",
+      rows: forkMigrationManifest.map(([id, name]) => [id, id === 2 ? "Other" : name] as const),
+      blocked: "2_ThreadBadges (recorded: Other)",
+    },
+    {
+      fork: "skipped",
+      rows: forkMigrationManifest.filter(([id]) => id !== 3),
+      blocked: "3_NativeSessionOut (recorded: nothing)",
+    },
+    { fork: "unreadable", rows: "unreadable", blocked: "Could not read" },
+  ] as const)("reads a fork migration history that is $fork", ({ rows, blocked }) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const databasePath = path.join(
+        yield* fs.makeTempDirectoryScoped({ prefix: "t3-preflight-" }),
+        "state.sqlite",
+      );
+      const db = new NodeSqlite.DatabaseSync(databasePath);
+      db.exec("CREATE TABLE effect_sql_migrations (migration_id INTEGER PRIMARY KEY, name TEXT)");
+      const insert = db.prepare("INSERT INTO effect_sql_migrations VALUES (?, ?)");
+      for (const [id, name] of migrationManifest) insert.run(id, name);
+      if (rows === "unreadable") {
+        db.exec("CREATE TABLE t3f_migrations (migration_id INTEGER PRIMARY KEY)");
+      } else if (rows !== undefined) {
+        db.exec("CREATE TABLE t3f_migrations (migration_id INTEGER PRIMARY KEY, name TEXT)");
+        const insertFork = db.prepare("INSERT INTO t3f_migrations VALUES (?, ?)");
+        for (const [id, name] of rows) insertFork.run(id, name);
+      }
+      db.close();
+
+      const result = runServicePreflight({
+        databasePath,
+        launcherProtocol: SERVICE_LAUNCHER_PROTOCOL,
+      });
+      expect(result.status).toBe(blocked === undefined ? "ready" : "blocked");
+      if (blocked !== undefined) {
+        expect(result.status === "blocked" ? result.reason : "").toContain(blocked);
+      }
     }),
   );
 });
