@@ -5,6 +5,7 @@ import * as Dialog from "../components/ui/Dialog";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { readEnvironmentScope } from "./session";
 import { useAtomValue } from "@effect/atom-react";
+import { contextPercent } from "../t3f/contextPercent";
 import { compactBeforeSendTokens } from "@t3tools/client-runtime/state/context-window";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
 import {
@@ -1047,6 +1048,7 @@ export function useThreadComposerState(input: {
   };
 
   return {
+    contextPercent: contextPercent(selectedThreadProjection, selectedThreadVisibleTurnItems),
     feedbackSubmissions,
     dismissFeedback,
     selectedThreadFeed,

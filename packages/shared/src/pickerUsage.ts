@@ -8,12 +8,38 @@ import { formatDuration } from "./usageLimitsCopy.ts";
 const MINUTE = 60_000;
 const STALE_MS = 30 * MINUTE;
 const WARN_LEFT = 10;
+const colors = {
+  light: { weekly: "#8e51ff", session: "#00a896" },
+  dark: { weekly: "#a684ff", session: "#00d5be" },
+};
+
+export type PickerTone = "weekly" | "session" | "warning" | "error" | "text";
+
+/** A ring's or dot's colour: the fixed ring colours, or the surface's theme tone. */
+export const pickerToneColor = (
+  tone: PickerTone,
+  appearance: "light" | "dark",
+  theme: Record<"warning" | "error" | "text", string>,
+) => (tone === "weekly" || tone === "session" ? colors[appearance][tone] : theme[tone]);
+
+/** The thread's context share, or null without a percentage. Tones match Thread details. */
+export function pickerContext(
+  input: {
+    readonly usedPercentage: number | null;
+    readonly usedTokens?: number;
+    readonly maxTokens?: number | null;
+  } | null,
+) {
+  if (input?.usedPercentage == null) return null;
+  const percent = Math.round(Math.max(0, Math.min(100, input.usedPercentage)));
+  const tone: PickerTone = percent >= 90 ? "error" : percent >= 80 ? "warning" : "text";
+  return { percent, tone, used: input.usedTokens ?? 0, max: input.maxTokens || null };
+}
 
 // Copies the per-driver rules of exhaustedUsageWindow (usageLimits.ts) and the server's
 // windowLimitsModel (claudeUsageLimits.ts); re-check both at each rebase.
 function appliesTo(driver: string, model: string, windows: readonly ServerProviderUsageWindow[]) {
   const hasPlanWindows = windows.some((w) => w.id === "primary" || w.id === "secondary");
-  const family = model.match(/^(gemini|claude|gpt)-/)?.[1];
   const token = model.toLowerCase().replace(/[^a-z0-9]+/g, "_");
   return (window: ServerProviderUsageWindow) => {
     if (window.modelIds && !window.modelIds.includes(model)) return false;
@@ -21,15 +47,6 @@ function appliesTo(driver: string, model: string, windows: readonly ServerProvid
     switch (driver) {
       case "claudeAgent":
         return !window.id.startsWith("seven_day_") || token.includes(window.id.slice(10));
-      case "antigravity": {
-        const pool = window.id.match(/^(gemini|claude|gpt|3p)-/)?.[1];
-        return (
-          pool === undefined ||
-          family === undefined ||
-          pool === family ||
-          (pool === "3p" && (family === "claude" || family === "gpt"))
-        );
-      }
       case "codex":
         return window.id !== "individual" || !hasPlanWindows;
       case "opencode":
@@ -50,7 +67,7 @@ function tightest(windows: readonly ServerProviderUsageWindow[], kind: string) {
   return best;
 }
 
-/** What is left of the selected model's week, or null when no fresh reading applies to it. */
+/** What is left of the selected model's week and session, or null when no fresh reading applies to it. */
 export function pickerUsage(input: {
   readonly driver: string;
   readonly limits: ServerProviderUsageLimits | null | undefined;
@@ -67,38 +84,95 @@ export function pickerUsage(input: {
     (window) => applies(window) && !(window.resetsAt && Date.parse(window.resetsAt) <= now),
   );
   const weekly = tightest(windows, "weekly");
-  if (!weekly) return null;
   const short = tightest(windows, "session");
+  if (!weekly && !short) return null;
   return {
-    weekly,
-    ...(short && short.left <= WARN_LEFT ? { short } : {}),
-    warn: weekly.left <= WARN_LEFT,
+    ...(weekly ? { weekly } : {}),
+    ...(short ? { short } : {}),
     checkedAt,
   };
 }
 
-/** The tooltip's lines on web and the model sheet's on mobile. */
-export function pickerUsageLines(
-  usage: NonNullable<ReturnType<typeof pickerUsage>>,
-  now: number,
-  resolve: MFunctionType = mFallback,
-): string[] {
-  const left = ({ window, left }: typeof usage.weekly) =>
-    resolve(msg("{label}: {left}% left", { label: window.label, left }));
-  const resetsAt = usage.weekly.window.resetsAt ? Date.parse(usage.weekly.window.resetsAt) : NaN;
-  const readAgo = now - usage.checkedAt;
+type PickerUsage = NonNullable<ReturnType<typeof pickerUsage>>;
+const ringTone = (ring: NonNullable<PickerUsage["weekly"]>, tone: PickerTone): PickerTone =>
+  ring.left <= WARN_LEFT ? "warning" : tone;
+
+/** The weekly ring outside, the session ring inside; `inset` is from the box edge to the stroke's centre. */
+export const pickerRings = (usage: PickerUsage | null) =>
+  usage
+    ? [
+        ...(usage.weekly
+          ? [{ ...usage.weekly, tone: ringTone(usage.weekly, "weekly"), inset: 0.75, width: 1.5 }]
+          : []),
+        ...(usage.short
+          ? [{ ...usage.short, tone: ringTone(usage.short, "session"), inset: 2.75, width: 1.25 }]
+          : []),
+      ]
+    : [];
+
+/** The tooltip's rows on web and the model sheet's on mobile; a row with a tone gets a dot, a
+ * heading and a note are muted, and a note is indented under the dotted rows. */
+export function pickerUsageRows(input: {
+  readonly usage: PickerUsage | null;
+  readonly context: ReturnType<typeof pickerContext>;
+  readonly provider: string;
+  readonly now: number;
+  readonly formatTokens: (tokens: number) => string;
+  readonly resolve?: MFunctionType;
+}): { text: string; tone?: PickerTone; kind?: "heading" | "note" }[] {
+  const { usage, context, now, resolve = mFallback } = input;
+  const line = (ring: ReturnType<typeof pickerRings>[number]) => {
+    const label = resolve(
+      msg("{label}: {left}% left", { label: ring.window.label, left: ring.left }),
+    );
+    const reset = ring.window.resetsAt ? Date.parse(ring.window.resetsAt) : NaN;
+    const text = Number.isFinite(reset)
+      ? resolve(
+          msg("{label} · resets in {duration}", {
+            label,
+            duration: formatDuration(reset - now, resolve),
+          }),
+        )
+      : label;
+    return { text, tone: ring.tone };
+  };
+  const readAgo = usage ? now - usage.checkedAt : 0;
+  const used = context && resolve(msg("Context: {percent}% used", { percent: context.percent }));
   return [
-    left(usage.weekly),
-    ...(Number.isFinite(resetsAt)
+    ...(usage
       ? [
-          resolve(
-            msg("Resets in {duration}", { duration: formatDuration(resetsAt - now, resolve) }),
-          ),
+          {
+            text: resolve(msg("Account · {provider}", { provider: input.provider })),
+            kind: "heading" as const,
+          },
+          ...pickerRings(usage).map(line),
+          {
+            kind: "note" as const,
+            text:
+              readAgo < MINUTE
+                ? resolve(msg("Read just now", { $context: "when usage limits were last read" }))
+                : resolve(
+                    msg("Read {duration} ago", { duration: formatDuration(readAgo, resolve) }),
+                  ),
+          },
         ]
       : []),
-    readAgo < MINUTE
-      ? resolve(msg("Read just now", { $context: "when usage limits were last read" }))
-      : resolve(msg("Read {duration} ago", { duration: formatDuration(readAgo, resolve) })),
-    ...(usage.short ? [resolve(msg("5-hour: {left}% left", { left: usage.short.left }))] : []),
+    ...(context && used
+      ? [
+          { text: resolve(msg("This thread")), kind: "heading" as const },
+          {
+            text: context.max
+              ? resolve(
+                  msg("{used} · {tokens} of {max}", {
+                    used,
+                    tokens: input.formatTokens(context.used),
+                    max: input.formatTokens(context.max),
+                  }),
+                )
+              : used,
+            tone: context.tone,
+          },
+        ]
+      : []),
   ];
 }

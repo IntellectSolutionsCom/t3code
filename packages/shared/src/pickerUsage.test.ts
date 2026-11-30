@@ -2,7 +2,7 @@ import type { ServerProviderUsageLimits, ServerProviderUsageWindow } from "@t3to
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
-import { pickerUsage } from "./pickerUsage.ts";
+import { pickerContext, pickerRings, pickerUsage, pickerUsageRows } from "./pickerUsage.ts";
 
 const now = Date.parse("2026-11-25T12:00:00.000Z");
 const minutesAgo = (minutes: number) =>
@@ -27,14 +27,8 @@ const claude = (weekly: number, fable: number) =>
     w("seven_day", "weekly", weekly),
     w("seven_day_fable", "weekly", fable),
   ]);
-const antigravity = limits([
-  w("gemini-5h", "session", 10),
-  w("gemini-weekly", "weekly", 30),
-  w("3p-5h", "session", 92),
-  w("3p-weekly", "weekly", 27),
-]);
 
-type Expected = { id: string; left: number; short?: string; warn: boolean } | null;
+type Expected = { id?: string; left?: number; short?: string; warn: boolean } | null;
 
 const rows: ReadonlyArray<
   [string, string, ServerProviderUsageLimits | undefined, string, Expected]
@@ -44,21 +38,21 @@ const rows: ReadonlyArray<
     "claudeAgent",
     claude(52, 81),
     "claude-opus-5-5",
-    { id: "seven_day", left: 48, warn: false },
+    { id: "seven_day", left: 48, short: "five_hour", warn: false },
   ],
   [
     "claude: Fable takes the tighter Weekly",
     "claudeAgent",
     claude(52, 19),
     "claude-fable-5-2",
-    { id: "seven_day", left: 48, warn: false },
+    { id: "seven_day", left: 48, short: "five_hour", warn: false },
   ],
   [
     "claude: Fable takes its own week",
     "claudeAgent",
     claude(10, 95),
     "claude-fable-5-2",
-    { id: "seven_day_fable", left: 5, warn: true },
+    { id: "seven_day_fable", left: 5, short: "five_hour", warn: true },
   ],
   [
     "codex: Pro weekly primary",
@@ -80,27 +74,6 @@ const rows: ReadonlyArray<
     limits([w("secondary", "weekly", 30), w("individual", "weekly", 99)]),
     "gpt-6.1",
     { id: "secondary", left: 70, warn: false },
-  ],
-  [
-    "antigravity: Gemini takes gemini-weekly",
-    "antigravity",
-    antigravity,
-    "gemini-4-pro",
-    { id: "gemini-weekly", left: 70, warn: false },
-  ],
-  [
-    "antigravity: Claude takes 3p-weekly with the 3p-5h line at 8%",
-    "antigravity",
-    antigravity,
-    "claude-opus-5-5",
-    { id: "3p-weekly", left: 73, short: "3p-5h", warn: false },
-  ],
-  [
-    "antigravity: no 3p-5h line at 46%",
-    "antigravity",
-    limits([w("3p-5h", "session", 54), w("3p-weekly", "weekly", 27)]),
-    "gpt-6",
-    { id: "3p-weekly", left: 73, warn: false },
   ],
   ["kimi: no windows", "kimi", limits([]), "kimi-k3", null],
   [
@@ -184,6 +157,23 @@ const rows: ReadonlyArray<
     "gpt-6.1",
     { id: "primary", left: 0, warn: true },
   ],
+  [
+    "a session-only reading still warns",
+    "codex",
+    limits([w("primary", "session", 95)]),
+    "gpt-6.1",
+    { short: "primary", warn: true },
+  ],
+  [
+    "a passed week leaves the live session warning",
+    "claudeAgent",
+    limits([
+      w("seven_day", "weekly", 40, { resetsAt: minutesAgo(1) }),
+      w("five_hour", "session", 95),
+    ]),
+    "claude-opus-5-5",
+    { short: "five_hour", warn: true },
+  ],
 ];
 
 describe("pickerUsage", () => {
@@ -191,11 +181,78 @@ describe("pickerUsage", () => {
     const usage = pickerUsage({ driver, limits: input, model, now });
     expect(
       usage && {
-        id: usage.weekly.window.id,
-        left: usage.weekly.left,
+        ...(usage.weekly ? { id: usage.weekly.window.id, left: usage.weekly.left } : {}),
         ...(usage.short ? { short: usage.short.window.id } : {}),
-        warn: usage.warn,
+        warn: pickerRings(usage)[0]?.tone === "warning",
       },
     ).toEqual(expected);
+  });
+});
+
+const contextRows = [
+  [null, null],
+  [{ usedPercentage: null, usedTokens: 100, maxTokens: null }, null],
+  [
+    { usedPercentage: 0, usedTokens: 0, maxTokens: 200 },
+    { percent: 0, tone: "text" },
+  ],
+  [
+    { usedPercentage: 50, usedTokens: 100, maxTokens: 200 },
+    { percent: 50, tone: "text" },
+  ],
+  [
+    { usedPercentage: 79.6, usedTokens: 159, maxTokens: 200 },
+    { percent: 80, tone: "warning" },
+  ],
+  [
+    { usedPercentage: 89, usedTokens: 178, maxTokens: 200 },
+    { percent: 89, tone: "warning" },
+  ],
+  [
+    { usedPercentage: 90, usedTokens: 180, maxTokens: 200 },
+    { percent: 90, tone: "error" },
+  ],
+] as const;
+
+describe("pickerContext", () => {
+  it.each(contextRows)("derives context from %j", (input, expected) => {
+    const context = pickerContext(input);
+    expect(context && { percent: context.percent, tone: context.tone }).toEqual(expected);
+  });
+});
+
+describe("pickerUsageRows", () => {
+  const usage = pickerUsage({
+    driver: "claudeAgent",
+    limits: claude(52, 95),
+    model: "claude-fable-5-2",
+    now,
+  });
+  const rows = (context: Parameters<typeof pickerContext>[0]) =>
+    pickerUsageRows({
+      usage,
+      context: pickerContext(context),
+      provider: "Claude",
+      now,
+      formatTokens: (tokens) => `${tokens / 1000}k`,
+    });
+
+  it("lists the account, the weekly and session rings with tones, then the thread", () => {
+    expect(rows({ usedPercentage: 60, usedTokens: 120_000, maxTokens: 200_000 })).toEqual([
+      { text: "Account · Claude", kind: "heading" },
+      { text: "seven_day_fable: 5% left · resets in 3d 0h", tone: "warning" },
+      { text: "five_hour: 70% left · resets in 3d 0h", tone: "session" },
+      { text: "Read 2m ago", kind: "note" },
+      { text: "This thread", kind: "heading" },
+      { text: "Context: 60% used · 120k of 200k", tone: "text" },
+    ]);
+  });
+
+  it("shows just the share without a max, and no thread without a reading", () => {
+    expect(rows({ usedPercentage: 60, usedTokens: 120_000, maxTokens: null }).at(-1)).toEqual({
+      text: "Context: 60% used",
+      tone: "text",
+    });
+    expect(rows(null).map((row) => row.text)).not.toContain("This thread");
   });
 });

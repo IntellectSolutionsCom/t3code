@@ -146,6 +146,7 @@ export interface ThreadComposerProps {
   readonly selectedThread: EnvironmentThreadShell;
   readonly reportedModelSelection?: ModelSelection | null;
   readonly hasCompactableConversation: boolean;
+  readonly contextPercent?: number | null;
   /** Set while the next send compacts the thread first. */
   readonly compactBeforeSend?: {
     readonly tokens: number;
@@ -698,6 +699,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         prompt={draftMessage}
         surfaceColor={composerPanel}
         iconOnly={!compactEditor.isExpanded}
+        contextPercent={props.isDraft ? null : (props.contextPercent ?? null)}
         usageProvider={props.serverConfig?.providers.find(
           (provider) => provider.instanceId === currentModelSelection.instanceId,
         )}

@@ -21,6 +21,7 @@ export function ComposerModelControl(props: {
   readonly disabled?: boolean;
   readonly size?: "regular" | "large";
   readonly iconOnly?: boolean;
+  readonly contextPercent?: number | null;
   readonly usageProvider?: ServerProvider;
   readonly onPress: () => void;
 }) {
@@ -69,6 +70,8 @@ export function ComposerModelControl(props: {
       emphasized
       renderIcon={(size) => (
         <ProviderUsageRing
+          icon={props.modelOption}
+          contextPercent={props.contextPercent ?? null}
           provider={props.usageProvider}
           model={props.selection?.model}
           size={size}

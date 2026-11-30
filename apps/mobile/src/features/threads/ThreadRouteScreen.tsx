@@ -1088,6 +1088,7 @@ function ThreadRouteContent(
             : composer.activeWorkStartedAt
         }
         isCompacting={composer.isCompacting}
+        contextPercent={composer.contextPercent}
         compactBeforeSend={composer.compactBeforeSend}
         runlessWorkActive={composer.runlessWorkActive}
         extensionStatuses={composer.extensionStatuses}
