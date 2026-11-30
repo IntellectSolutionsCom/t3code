@@ -19,6 +19,7 @@ import { vi } from "vite-plus/test";
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerOwnership from "../serverOwnership.ts";
+import { runForkMigrations } from "../t3f/migrations.ts";
 import { migrationManifest, runMigrations } from "./Migrations.ts";
 import * as SqlitePersistence from "./Sqlite.ts";
 
@@ -192,13 +193,26 @@ const ownT3Home = Effect.fn(function* () {
   );
 });
 
-const migrateTo = (toMigrationInclusive?: number) =>
+const migrateTo = (toMigrationInclusive?: number, forkPending = false) =>
   Effect.gen(function* () {
     const { dbPath } = yield* ServerConfig.ServerConfig;
-    yield* runMigrations({ toMigrationInclusive }).pipe(
-      Effect.provide(NodeSqliteClient.layer({ filename: dbPath })),
-    );
+    yield* Effect.gen(function* () {
+      yield* runMigrations({ toMigrationInclusive });
+      yield* runForkMigrations();
+      if (forkPending) {
+        yield* (yield* SqlClient.SqlClient)`DELETE FROM t3f_migrations WHERE migration_id = 5`;
+      }
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
   });
+
+const latestForkMigrationId = Effect.gen(function* () {
+  const { dbPath } = yield* ServerConfig.ServerConfig;
+  const rows = yield* Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    return yield* sql<{ readonly id: number }>`SELECT MAX(migration_id) AS id FROM t3f_migrations`;
+  }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
+  return rows[0]?.id;
+});
 
 const latestRecordedMigrationId = Effect.gen(function* () {
   const { dbPath } = yield* ServerConfig.ServerConfig;
@@ -214,23 +228,29 @@ const latestRecordedMigrationId = Effect.gen(function* () {
 const layerT3Home = ServerConfig.layerTest(process.cwd(), { prefix: "t3-sqlite-cli-" });
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig", (it) => {
-  it.effect("does not migrate a T3 home a running server owns", () =>
-    Effect.gen(function* () {
-      const recorded = Math.max(...migrationManifest.map(([id]) => id)) - 1;
-      yield* migrateTo(recorded);
-      yield* ownT3Home();
+  const head = Math.max(...migrationManifest.map(([id]) => id));
+  it.effect.each([
+    { pending: "upstream", recorded: head - 1, fork: 5 },
+    { pending: "fork", recorded: head, fork: 4 },
+  ] as const)(
+    "does not migrate a T3 home a running server owns ($pending pending)",
+    ({ recorded, fork }) =>
+      Effect.gen(function* () {
+        yield* migrateTo(recorded, fork === 4);
+        yield* ownT3Home();
 
-      const opened = yield* Effect.void.pipe(
-        Effect.provide(SqlitePersistence.layerCliConfig),
-        Effect.result,
-      );
+        const opened = yield* Effect.void.pipe(
+          Effect.provide(SqlitePersistence.layerCliConfig),
+          Effect.result,
+        );
 
-      assert.equal(yield* latestRecordedMigrationId, recorded);
-      assert.equal(opened._tag, "Failure");
-      if (opened._tag === "Failure") {
-        assert.instanceOf(opened.failure, SqlitePersistence.ServerOwnsDatabaseError);
-      }
-    }).pipe(Effect.scoped, Effect.provide(layerT3Home)),
+        assert.equal(yield* latestRecordedMigrationId, recorded);
+        assert.equal(yield* latestForkMigrationId, fork);
+        assert.equal(opened._tag, "Failure");
+        if (opened._tag === "Failure") {
+          assert.instanceOf(opened.failure, SqlitePersistence.ServerOwnsDatabaseError);
+        }
+      }).pipe(Effect.scoped, Effect.provide(layerT3Home)),
   );
 
   it.effect("opens a current T3 home while a running server owns it", () =>

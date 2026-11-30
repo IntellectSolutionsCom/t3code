@@ -80,6 +80,19 @@ const assertForkMigrationsCanRun = Effect.fn("assertForkMigrationsCanRun")(funct
   }
 });
 
+// Mirrors the Migrator, which runs only ids above the highest recorded.
+export const hasPendingForkMigrations = Effect.fn("hasPendingForkMigrations")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const tables = yield* sql`
+    SELECT name FROM sqlite_master WHERE type = 'table' AND name = ${FORK_MIGRATIONS_TABLE}
+  `;
+  if (tables.length === 0) return forkMigrationEntries.length > 0;
+  const rows = yield* sql<{ readonly latestId: number | null }>`
+    SELECT MAX(migration_id) AS latestId FROM ${sql(FORK_MIGRATIONS_TABLE)}
+  `;
+  return (rows[0]?.latestId ?? 0) < Math.max(...forkMigrationEntries.map(([id]) => id));
+});
+
 export const runForkMigrations = Effect.fn("runForkMigrations")(function* (
   entries: ReadonlyArray<
     readonly [number, string, Effect.Effect<void, SqlError.SqlError, SqlClient.SqlClient>]
