@@ -350,16 +350,16 @@ function TelemetryNotice({ environmentId }: { readonly environmentId: Environmen
     <p className="mt-auto pt-12 text-2xs leading-relaxed text-muted-foreground/70">
       {telemetryOff === undefined ? (
         <T>
-          No usage data is sent unless you switch it on. See the{" "}
+          No usage data is sent unless you switch it on. See{" "}
           <a
             className="underline decoration-current/40 underline-offset-2 hover:text-muted-foreground"
             href={PRIVACY_POLICY_URL}
             target="_blank"
             rel="noreferrer noopener"
           >
-            privacy policy
+            upstream T3 Code's privacy policy
           </a>
-          .
+          , written for builds where it is on by default.
         </T>
       ) : (
         <>

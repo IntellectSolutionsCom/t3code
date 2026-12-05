@@ -6425,15 +6425,15 @@
   ],
   "216ab7514aea1d61": "Начать без агента",
   "501ce2d99da8bfd1": "Настройте одного агента, чтобы начать.",
-  "6a82c4adaccb38aa": [
-    "No usage data is sent unless you switch it on. See the",
+  "81d1bb808df1d34f": [
+    "No usage data is sent unless you switch it on. See",
     " ",
     {
       "t": "a",
       "i": 1,
-      "c": "privacy policy"
+      "c": "upstream T3 Code's privacy policy"
     },
-    "."
+    ", written for builds where it is on by default."
   ],
   "b33f35083757b42c": [
     "См.",
@@ -10519,7 +10519,7 @@
   "c424bee294b9f778": "Этим окружением управляет {organization}. Некоторые настройки и функции подчиняются её политике.",
   "82d9538af590f58c": "Смотрите своих агентов, импортируйте проекты и настройте телефон.",
   "6a48fd0a37e725a1": "Правовая информация",
-  "ac998b4a1d7ed0af": "How we handle your data, including usage data, which is sent only when switched on.",
+  "ca74e0b5cd96f779": "Upstream T3 Code's policy, written for builds that send usage data by default. This build sends it only when switched on.",
   "e741b1ab9396053a": "Как мы обращаемся с вашими данными. {telemetryOff}",
   "0bffbbf4d7f780c0": "Уведомления о зависимостях, ресурсах и дополнительных инструментах, которые использует T3 Code.",
   "e39a57514be028e9": "Ревью",

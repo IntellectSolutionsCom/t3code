@@ -6425,15 +6425,15 @@
   ],
   "216ab7514aea1d61": "Ohne Agenten starten",
   "501ce2d99da8bfd1": "Richte einen Agenten ein, um zu starten.",
-  "6a82c4adaccb38aa": [
-    "No usage data is sent unless you switch it on. See the",
+  "81d1bb808df1d34f": [
+    "No usage data is sent unless you switch it on. See",
     " ",
     {
       "t": "a",
       "i": 1,
-      "c": "privacy policy"
+      "c": "upstream T3 Code's privacy policy"
     },
-    "."
+    ", written for builds where it is on by default."
   ],
   "b33f35083757b42c": [
     "Siehe",
@@ -10518,7 +10518,7 @@
   "c424bee294b9f778": "Diese Umgebung wird von {organization} verwaltet. Einige Einstellungen und Funktionen folgen deren Richtlinie.",
   "82d9538af590f58c": "Sieh deine Agenten, importiere Projekte und richte dein Smartphone ein.",
   "6a48fd0a37e725a1": "Rechtliches",
-  "ac998b4a1d7ed0af": "How we handle your data, including usage data, which is sent only when switched on.",
+  "ca74e0b5cd96f779": "Upstream T3 Code's policy, written for builds that send usage data by default. This build sends it only when switched on.",
   "e741b1ab9396053a": "Wie wir mit deinen Daten umgehen. {telemetryOff}",
   "0bffbbf4d7f780c0": "Hinweise zu Abhängigkeiten, Assets und optionalen Tools, die T3 Code verwendet.",
   "e39a57514be028e9": "Review",

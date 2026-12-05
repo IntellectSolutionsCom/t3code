@@ -2592,7 +2592,7 @@ export function AboutSettingsPanel() {
           description={
             telemetryOff === undefined
               ? gt(
-                  "How we handle your data, including usage data, which is sent only when switched on.",
+                  "Upstream T3 Code's policy, written for builds that send usage data by default. This build sends it only when switched on.",
                 )
               : gt("How we handle your data. {telemetryOff}", { telemetryOff })
           }
